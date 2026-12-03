@@ -36,10 +36,16 @@
       <text class="content highlight-text">{{ pointInfo.indication }}</text>
     </view>
 
-    <!-- 针灸禁忌 -->
+    <!-- 常用方法（原“针灸禁忌”栏内容实为刺灸操作） -->
     <view class="section" v-if="pointInfo.contraindications">
+      <text class="section-title">常用方法</text>
+      <text class="content">{{ pointInfo.contraindications }}</text>
+    </view>
+
+    <!-- 针灸禁忌：禁用 / 不宜使用的状态 -->
+    <view class="section" v-if="precautions">
       <text class="section-title">针灸禁忌</text>
-      <text class="content warning-text">{{ pointInfo.contraindications }}</text>
+      <text class="content warning-text">{{ precautions }}</text>
     </view>
 
     <!-- 常用配穴 -->
@@ -170,6 +176,15 @@ const clinicalNotesData: Record<string, string> = {
   '中脘': '中脘穴为任脉穴，胃之募穴，八会穴之腑会。本穴为治疗脾胃病要穴，配伍足三里健脾和胃，配伍内关和胃降逆。常按揉此穴可改善消化功能。',
   '涌泉': '涌泉穴为足少阴肾经井穴，本穴为急救要穴，配伍太溪滋阴降火，配伍百会醒脑开窍。睡前按揉涌泉穴可引火归元、改善睡眠。'
 }
+
+// 针灸禁忌：数据里没有时给一条通用提示，避免空白
+const DEFAULT_PRECAUTIONS = '局部皮肤感染、溃疡、瘢痕或肿瘤部位禁针；凝血功能障碍、严重心脑血管疾病、饥饿、疲劳、醉酒及情绪激动时不宜针刺；孕妇腰骶部、下腹部及合谷、三阴交、昆仑等穴禁用或慎用；婴幼儿囟门未闭处禁针。具体操作应由执业针灸医师完成。'
+
+const precautions = computed(() => {
+  if (!pointInfo.value) return ''
+  const own = String((pointInfo.value as any).precautions || '').trim()
+  return own || DEFAULT_PRECAUTIONS
+})
 
 const clinicalNotes = computed(() => {
   return clinicalNotesData[pointName.value] || '该穴位为常用针灸穴位，具体临床应用请参考针灸学教材或咨询专业中医师。针刺操作需由专业医师进行。'

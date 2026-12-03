@@ -215,7 +215,10 @@ def render(name, view, zoom, out_path, size=620, ss=2, offset=(0.0, 0.0), label=
     if shorts:
         from PIL import ImageFilter
         y_top = int(to_px(0, SHORTS_Y[1])[1]); y_bot = int(to_px(0, SHORTS_Y[0])[1])
-        y0, y1 = max(0, min(y_top, y_bot)), min(H, max(y_top, y_bot))
+        y0 = max(0, min(H, min(y_top, y_bot)))
+        y1 = max(0, min(H, max(y_top, y_bot)))
+        if y1 <= y0:
+            y0 = y1 = 0
         gray = img.convert("L")
         # 会阴区域先强模糊，避免布料贴出解剖细节
         gray = gray.filter(ImageFilter.GaussianBlur(6 * ss))
