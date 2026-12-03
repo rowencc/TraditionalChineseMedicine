@@ -47,7 +47,7 @@
 
   <!-- 未登录 / 加载失败 -->
   <view v-else class="state-wrap">
-    <text class="state-text">{{ needLogin ? '登录后可查看该问诊记录' : '记录加载失败' }}</text>
+    <text class="state-text">{{ needLogin ? '登录后可查看该分析记录' : '记录加载失败' }}</text>
     <button v-if="needLogin" class="btn-login" @tap="goToLogin">去登录</button>
   </view>
 </template>
@@ -126,7 +126,7 @@ async function loadDetail(id: number) {
           if (importRes.code === 1 && importRes.data?.new_id) {
             // 导入成功，更新 recordId 为新的记录
             recordId.value = importRes.data.new_id
-            uni.showToast({ title: '已加入我的问诊记录', icon: 'success' })
+            uni.showToast({ title: '已加入我的分析记录', icon: 'success' })
           }
         } catch {
           // 导入失败，不影响查看，静默处理
@@ -135,7 +135,7 @@ async function loadDetail(id: number) {
       }
     }
   } catch (e) {
-    console.error('加载问诊详情失败', e)
+    console.error('加载分析详情失败', e)
   } finally {
     loading.value = false
   }

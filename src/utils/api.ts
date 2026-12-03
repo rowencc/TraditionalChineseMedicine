@@ -336,7 +336,7 @@ export function getDiagnosisList(page = 1, limit = 20) {
   return request('learning', 'diagnosis_list', { page, limit })
 }
 
-// 问诊记录 API（ai_diagnosis 表）
+// 分析记录 API（ai_diagnosis 表）
 export function getDiagnosisHistory(page = 1, limit = 20) {
   return request('ai', 'list', { page, limit })
 }
@@ -345,7 +345,7 @@ export function getDiagnosisDetail(id: number) {
   return request('ai', 'detail', { id })
 }
 
-// 导入分享的问诊记录到当前用户账户
+// 导入分享的分析记录到当前用户账户
 export function importSharedDiagnosis(sourceId: number) {
   return request('ai', 'import_shared', { source_id: sourceId }, 'POST')
 }
@@ -399,7 +399,7 @@ export default {
   getDiagnosisList,
   checkLearned,
 
-  // 问诊记录
+  // 分析记录
   getDiagnosisHistory,
   getDiagnosisDetail,
   importSharedDiagnosis,

@@ -36,7 +36,7 @@
     <!-- 免责声明 -->
     <view class="disclaimer">
       <text class="disclaimer-title">免责声明</text>
-      <text class="disclaimer-text">本医案仅供中医学习参考，不替代专业医疗诊断。如有不适，请咨询执业医师。</text>
+      <text class="disclaimer-text">本医案仅供中医学习参考，不构成医疗建议。请勿据此自行用药或施针，身体不适请及时前往正规医疗机构就诊。</text>
     </view>
   </view>
 </template>

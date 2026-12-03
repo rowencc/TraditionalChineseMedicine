@@ -3,11 +3,11 @@ import { getTabName } from '@/utils/platform'
 export default {
   onShareAppMessage() {
     const name = getTabName('diagnosis')
-    return { title: `${name} - 六经辨证辅助分析`, path: '/pages/diagnosis/index' }
+    return { title: `${name} · 六经学习与 AI 辅助分析`, path: '/pages/diagnosis/index' }
   },
   onShareTimeline() {
     const name = getTabName('diagnosis')
-    return { title: `${name} - 六经辨证辅助分析` }
+    return { title: `${name} · 六经学习与 AI 辅助分析` }
   }
 }
 </script>
@@ -23,7 +23,7 @@ export default {
       <view class="hero-top">
         <view class="hero-title-wrap">
           <text class="hero-title">{{ diagnosisName }}</text>
-          <text class="hero-sub">{{ hasChat ? '继续追问，AI 会结合上文分析' : '六经辨证 · 中医辅助分析' }}</text>
+          <text class="hero-sub">{{ hasChat ? '继续提问，AI 会结合上文' : '六经学习 · AI 辅助分析' }}</text>
         </view>
         <view class="coin-badge" v-if="isLoggedIn" @tap="goToRecharge">
           <text class="coin-icon">币</text>
@@ -36,8 +36,8 @@ export default {
           <text class="quota-dot"></text>
           <text>{{ quotaText }}</text>
         </view>
-        <view v-if="hasChat" class="new-chat" @tap="clearConversation">新问诊</view>
-        <text v-else class="hero-note">结果仅供学习参考</text>
+        <view v-if="hasChat" class="new-chat" @tap="clearConversation">新对话</view>
+        <text v-else class="hero-note">AI 输出仅供学习参考</text>
       </view>
     </view>
 
@@ -45,7 +45,7 @@ export default {
     <view class="login-banner" v-if="!isLoggedIn" @tap="promptLogin()">
       <view class="login-banner-main">
         <text class="login-banner-title">{{ sessionExpired ? '登录状态已过期' : '未登录' }}</text>
-        <text class="login-banner-desc">登录后可问诊：每日 1 次免费，问诊记录自动保存</text>
+        <text class="login-banner-desc">登录后可提问：每日 1 次免费，分析记录自动保存</text>
       </view>
       <view class="login-banner-btn">去登录</view>
     </view>
@@ -97,9 +97,9 @@ export default {
           <view class="answer-head">
             <view class="answer-avatar">岐</view>
             <view class="answer-head-main">
-              <text class="answer-title">{{ idx === 1 ? '辨证结论' : '追问解答' }}</text>
+              <text class="answer-title">{{ idx === 1 ? '分析结论' : '追问解答' }}</text>
               <text class="answer-meta">
-                {{ idx === 1 ? ('基于六经辨证 · ' + msg.result.source) : '结合上文与本次追问继续分析' }}
+                {{ idx === 1 ? ('基于六经条文 · ' + msg.result.source) : '结合上文与本次追问继续分析' }}
               </text>
             </view>
           </view>
@@ -195,7 +195,7 @@ export default {
           <view class="section-block">
             <view class="sec-head">
               <view class="sec-mark">析</view>
-              <text class="sec-title">辨证分析</text>
+              <text class="sec-title">六经分析</text>
               <view class="sec-rule"></view>
             </view>
             <view class="prose">
@@ -233,7 +233,7 @@ export default {
           </view>
 
           <view class="answer-foot">
-            <text class="foot-text">内容由 AI 生成，仅供学习参考，不替代医师诊断</text>
+            <text class="foot-text">AI 生成内容，仅用于中医学习，不构成医疗建议</text>
           </view>
         </view>
       </view>
@@ -243,7 +243,7 @@ export default {
         <view class="answer-head">
           <view class="answer-avatar pulse">岐</view>
           <view class="answer-head-main">
-            <text class="answer-title">正在辨证</text>
+            <text class="answer-title">正在分析</text>
             <text class="answer-meta">{{ aiStatus || 'AI 正在结合症状分析…' }}</text>
           </view>
         </view>
@@ -259,13 +259,13 @@ export default {
     <!-- 空闲态：完整的症状录入卡 -->
     <view class="compose-card" v-if="!hasChat">
       <view class="compose-head">
-        <text class="compose-title">描述症状</text>
+        <text class="compose-title">输入学习案例</text>
         <text class="compose-count">{{ symptoms.length }}/500</text>
       </view>
       <textarea
         class="compose-input"
         v-model="symptoms"
-        placeholder="请详细描述症状，例如：发热、恶寒、头痛、无汗、口渴…"
+        placeholder="输入案例的症状描述，例如：发热、恶寒、头痛、无汗、口渴…"
         placeholder-class="compose-placeholder"
         :maxlength="500"
       />
@@ -291,7 +291,7 @@ export default {
 
     <!-- 免责声明 -->
     <view class="disclaimer" v-if="!hasChat">
-      <text class="disclaimer-text">温馨提示：本功能仅供参考学习，不替代专业医疗诊断。如有不适，请咨询执业医师。</text>
+      <text class="disclaimer-text">温馨提示：本工具用于中医学习，AI 输出为学习示例，不构成诊断或用药建议。请勿据此自行用药、施针；身体不适请及时就医。</text>
     </view>
 
     <!-- 会话态：底部单行追问栏 -->
@@ -310,6 +310,30 @@ export default {
         />
         <view class="composer-send" :class="{ disabled: !symptoms || loading, running: loading }" @tap="analyzeSymptoms">
           <text>{{ loading ? '分析中' : '发送' }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 首次使用：学习工具声明 -->
+    <view class="notice-mask" v-if="showNotice" @tap.stop>
+      <view class="notice-card">
+        <view class="notice-head">
+          <view class="notice-seal">学</view>
+          <view class="notice-head-text">
+            <text class="notice-title">学习工具声明</text>
+            <text class="notice-sub">使用「AI 辅助分析」前请先阅读</text>
+          </view>
+        </view>
+        <scroll-view scroll-y class="notice-body">
+          <text class="notice-item">一、本小程序是中医知识学习工具，收录古籍条文、方剂、中药、穴位与医案，供学习、检索与查阅。</text>
+          <text class="notice-item">二、「AI 辅助分析」由语言模型根据你输入的案例描述，结合本应用收录的古籍条文与知识库生成，仅用于帮助理解六经辨证思路，属于学习示例，不是诊断结论，也不是处方或治疗方案。</text>
+          <text class="notice-item">三、AI 输出可能不准确、不完整或有偏差，请以《伤寒论》《金匮要略》等原著、教材与专业文献为准，并自行核对。</text>
+          <text class="notice-item">四、请勿依据本工具的任何输出自行用药、针灸或放弃正规诊疗；身体不适请及时前往正规医疗机构就诊。</text>
+          <text class="notice-item">五、继续使用即表示你已阅读、理解并同意以上说明。</text>
+        </scroll-view>
+        <view class="notice-actions">
+          <text class="notice-link" @tap="openAgreement">完整免责声明</text>
+          <view class="notice-btn" @tap="acceptNotice"><text>我已了解</text></view>
         </view>
       </view>
     </view>
@@ -337,6 +361,26 @@ const aiStatus = ref('')
 const isLoggedIn = computed(() => authState.loggedIn)
 const sessionExpired = computed(() => authState.expired)
 const diagnosisName = computed(() => getTabName('diagnosis'))
+
+// 首次进入本页：学习工具声明（只弹一次，同意后写入本地缓存）
+const NOTICE_KEY = 'nhx_learning_notice_v1'
+const showNotice = ref(false)
+try {
+  if (!uni.getStorageSync(NOTICE_KEY)) showNotice.value = true
+} catch {
+  showNotice.value = true
+}
+
+function acceptNotice() {
+  showNotice.value = false
+  try {
+    uni.setStorageSync(NOTICE_KEY, 1)
+  } catch { /* 存储失败不阻断使用 */ }
+}
+
+function openAgreement() {
+  uni.navigateTo({ url: '/pages/agreement/index' })
+}
 
 // 对话消息：结构化结果统一归一化，保证模板里的数组/字符串类型永远正确
 interface NormalizedResult {
@@ -436,7 +480,7 @@ function normalizeResult(data: any): NormalizedResult {
   }
 }
 
-// 是否已进入会话（首次问诊后），决定整页布局形态
+// 是否已进入会话（首次提问后），决定整页布局形态
 const hasChat = computed(() => conversation.value.length > 0)
 
 const pageVisible = ref(false)
@@ -511,8 +555,8 @@ function promptLogin(auto = false) {
   uni.showModal({
     title: authState.expired ? '登录已过期' : '需要登录',
     content: authState.expired
-      ? `登录状态已过期，重新登录后即可继续使用${diagnosisName.value}，问诊记录会自动保存。`
-      : `${diagnosisName.value}需要记录问诊并扣减古币，请先登录后使用。每日 1 次免费，签到可再领古币。`,
+      ? `登录状态已过期，重新登录后即可继续使用${diagnosisName.value}，分析记录会自动保存。`
+      : `${diagnosisName.value}需要记录本次分析并扣减古币，请先登录后使用。每日 1 次免费，签到可再领古币。`,
     confirmText: '去登录',
     cancelText: '先浏览',
     success: (res: any) => {
@@ -574,7 +618,7 @@ const quotaText = computed(() => {
 })
 
 const costHint = computed(() => {
-  if (!isLoggedIn.value) return '登录后可问诊 · 每日 1 次免费'
+  if (!isLoggedIn.value) return '登录后可提问 · 每日 1 次免费'
   const b = coinBalance.value
   if (b.free_remaining > 0) return '本次使用今日免费次数，不扣古币'
   if (b.balance > 0) return `本次将消耗 1 古币 · 当前余额 ${b.balance}`
@@ -587,11 +631,11 @@ const checkinDesc = computed(() => {
   const s = signStatus.value
   if (!s) return ''
   if (coinBalance.value.free_remaining <= 0) {
-    return `免费次数已用完，签到得 ${s.coins_per_day} 古币，可继续问诊`
+    return `免费次数已用完，签到得 ${s.coins_per_day} 古币，可继续提问`
   }
   return s.streak > 1
     ? `连续签到第 ${s.streak} 天，今日再领 ${s.coins_per_day} 古币`
-    : `每天签到领 ${s.coins_per_day} 古币，可抵扣问诊次数`
+    : `每天签到领 ${s.coins_per_day} 古币，可抵扣提问次数`
 })
 
 function getDayLabel(dateStr: string): string {
@@ -616,7 +660,7 @@ function addSymptom(tag: string) {
 function clearConversation() {
   if (!hasChat.value) return
   uni.showModal({
-    title: '开始新的问诊',
+    title: '开始新的对话',
     content: '当前对话将被清空，是否继续？',
     confirmText: '清空',
     cancelText: '取消',
@@ -685,7 +729,7 @@ async function analyzeSymptoms() {
   }
   if (loading.value) return
 
-  // 首次问诊扣费；继续追问不扣费
+  // 首次提问扣费；继续追问不扣费
   let isFreeUse = false
   if (conversation.value.length === 0) {
     try {
@@ -707,7 +751,7 @@ async function analyzeSymptoms() {
         const confirmRes = await new Promise<boolean>((resolve) => {
           uni.showModal({
             title: '提示',
-            content: '今日免费次数已用完，本次问诊将消耗1古币。当前余额：' + coinBalance.value.balance + '古币',
+            content: '今日免费次数已用完，本次分析将消耗1古币。当前余额：' + coinBalance.value.balance + '古币',
             confirmText: '继续',
             cancelText: '取消',
             success: (res) => resolve(!!res.confirm)
@@ -770,14 +814,14 @@ async function analyzeSymptoms() {
         if (isFreeUse) {
           await useFree()
         } else {
-          await consumeCoins(1, 'AI问诊')
+          await consumeCoins(1, 'AI辅助分析')
         }
         await loadCoinBalance()
       }
 
       if (api.isLoggedIn()) {
-        // 学习记录是旁路请求，失败不应影响问诊结果展示
-        Promise.resolve(api.recordLearning('diagnosis', 0, '问诊: ' + snapshot.substring(0, 30))).catch(() => {})
+        // 学习记录是旁路请求，失败不应影响分析结果展示
+        Promise.resolve(api.recordLearning('diagnosis', 0, '分析: ' + snapshot.substring(0, 30))).catch(() => {})
       }
 
       scrollToBottom()
@@ -795,7 +839,7 @@ async function analyzeSymptoms() {
     progress.value = 0
     aiStatus.value = ''
     symptoms.value = snapshot
-    console.error('AI问诊失败', e)
+    console.error('AI 分析失败', e)
     uni.showToast({ title: '网络错误，请重试', icon: 'none' })
   } finally {
     stopRamp()
@@ -1490,6 +1534,104 @@ function goToRecharge() {
   background: rgba(184, 134, 11, 0.08);
   border: 1rpx solid rgba(184, 134, 11, 0.18);
   color: var(--accent-ink);
+}
+
+/* 首次使用：学习工具声明 */
+.notice-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx;
+}
+
+.notice-card {
+  width: 100%;
+  background: var(--bg-card);
+  border-radius: 20rpx;
+  padding: 40rpx 36rpx 28rpx;
+  box-shadow: 0 18rpx 60rpx rgba(0, 0, 0, 0.28);
+}
+
+.notice-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 22rpx;
+}
+
+.notice-seal {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 12rpx;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 34rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 18rpx;
+}
+
+.notice-head-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.notice-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.notice-sub {
+  font-size: 22rpx;
+  color: var(--text-muted);
+  margin-top: 6rpx;
+}
+
+.notice-body {
+  max-height: 52vh;
+}
+
+.notice-item {
+  display: block;
+  font-size: 25rpx;
+  line-height: 1.78;
+  color: var(--text-2);
+  margin-bottom: 16rpx;
+}
+
+.notice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid var(--border-light);
+}
+
+.notice-link {
+  font-size: 23rpx;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+.notice-btn {
+  padding: 16rpx 46rpx;
+  border-radius: 999rpx;
+  background: var(--brand);
+}
+
+.notice-btn text {
+  font-size: 27rpx;
+  color: #FFFFFF;
+  letter-spacing: 2rpx;
 }
 
 /* 文中涉及：正文里点到的方剂 / 穴位，点标签进详情 */

@@ -91,7 +91,7 @@ async function loadRecords(reset = false) {
       page.value++
     }
   } catch (e) {
-    console.error('加载问诊记录失败', e)
+    console.error('加载分析记录失败', e)
   } finally {
     loading.value = false
   }
