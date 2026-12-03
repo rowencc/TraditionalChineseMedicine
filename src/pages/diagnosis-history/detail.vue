@@ -246,7 +246,12 @@ const report = computed(() => {
     advice,
     cases: findRelatedCases(formulas, acupoints) as RelatedCase[],
     mentions: findMentions([raw, methods, advice].filter(Boolean).join('\n')),
-    analysis: extractSection(raw, ['辨证分析', '分析']) || raw || toText(r.analysis)
+    analysis: (() => {
+      const parts = ['六经辨证', '辨证分析', '分析']
+        .map(name => extractSection(raw, [name]))
+        .filter(Boolean)
+      return parts.length ? parts.join('\n\n') : (raw || toText(r.analysis))
+    })()
   }
 })
 
