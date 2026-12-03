@@ -237,23 +237,6 @@ export default {
           </view>
         </view>
       </view>
-
-      <!-- AI 思考态：整幅卡片 + 真实进度 -->
-      <view class="answer-card thinking" v-if="loading">
-        <view class="answer-head">
-          <view class="answer-avatar pulse">岐</view>
-          <view class="answer-head-main">
-            <text class="answer-title">正在分析</text>
-            <text class="answer-meta">{{ aiStatus || 'AI 正在结合症状分析…' }}</text>
-          </view>
-        </view>
-        <view class="thinking-bar">
-          <view class="thinking-fill" :style="{ width: progress + '%' }"></view>
-        </view>
-        <view class="thinking-dots">
-          <text></text><text></text><text></text>
-        </view>
-      </view>
     </view>
 
     <!-- 空闲态：完整的症状录入卡 -->
@@ -282,10 +265,42 @@ export default {
       </view>
       <text class="cost-hint" :class="{ warn: costWarn }">{{ costHint }}</text>
       <view class="submit-btn" :class="{ disabled: !symptoms || loading, running: loading }" @tap="analyzeSymptoms">
-        <view v-if="loading" class="submit-progress" :style="{ width: progress + '%' }"></view>
-        <view v-if="loading" class="submit-flow"></view>
-        <text class="submit-text">{{ loading ? (aiStatus || '分析中…') : '开始辨证' }}</text>
+        <view v-if="loading" class="submit-fill" :style="{ width: progress + '%' }"></view>
+        <text class="submit-text">{{ btnLabel }}</text>
+        <view v-if="loading && btnWidth > 0" class="submit-clip" :style="{ width: progress + '%' }">
+          <view class="submit-clip-inner" :style="{ width: btnWidth + 'px' }">
+            <text class="submit-text on-fill">{{ btnLabel }}</text>
+            <text class="submit-percent on-fill">{{ Math.round(progress) }}%</text>
+          </view>
+        </view>
         <text v-if="loading" class="submit-percent">{{ Math.round(progress) }}%</text>
+      </view>
+    </view>
+
+    <!-- 分析进行中：进度 + 流式文本，首问与追问都固定在最下方 -->
+    <view class="answer-card thinking" v-if="loading">
+      <view class="answer-head">
+        <view class="answer-avatar pulse">岐</view>
+        <view class="answer-head-main">
+          <text class="answer-title">正在分析</text>
+          <text class="answer-meta">{{ aiStatus || 'AI 正在结合案例内容分析…' }}</text>
+        </view>
+        <text class="think-pct">{{ Math.round(progress) }}%</text>
+      </view>
+      <view class="thinking-bar">
+        <view class="thinking-fill" :style="{ width: progress + '%' }"></view>
+      </view>
+      <scroll-view
+        v-if="streamText"
+        scroll-y
+        scroll-with-animation
+        class="stream-box"
+        :scroll-top="streamScrollTop"
+      >
+        <text class="stream-text" user-select>{{ streamText }}</text>
+      </scroll-view>
+      <view v-else class="thinking-dots">
+        <text></text><text></text><text></text>
       </view>
     </view>
 
@@ -505,6 +520,7 @@ const weekDays = computed(() => {
 
 onShow(() => {
   pageVisible.value = true
+  measureBtn()
   const meridian = uni.getStorageSync('diagnosis_meridian')
   if (meridian) {
     uni.removeStorageSync('diagnosis_meridian')
@@ -528,8 +544,13 @@ onShow(() => {
 onHide(() => { pageVisible.value = false })
 
 onUnload(() => {
-  stopRamp()
+  stopTicker()
   stopSlowHint()
+  resetStream()
+})
+
+watch(loading, (v) => {
+  if (!v) measureBtn()
 })
 
 watch(() => authState.loggedIn, (logged) => {
@@ -670,31 +691,72 @@ function clearConversation() {
       symptoms.value = ''
       aiStatus.value = ''
       progress.value = 0
+      resetStream()
     }
   })
 }
 
-let rampTimer: ReturnType<typeof setInterval> | null = null
+let ticker: ReturnType<typeof setInterval> | null = null
 let slowTimer: ReturnType<typeof setTimeout> | null = null
 
-function stopRamp() {
-  if (rampTimer) { clearInterval(rampTimer); rampTimer = null }
+function stopTicker() {
+  if (ticker) { clearInterval(ticker); ticker = null }
 }
 
 function stopSlowHint() {
   if (slowTimer) { clearTimeout(slowTimer); slowTimer = null }
 }
 
-// 进度推进：越接近目标步长越小，视觉上持续前进而不是卡住
-function startRamp(target: number, interval = 900) {
-  stopRamp()
-  rampTimer = setInterval(() => {
-    const cur = progress.value
-    if (cur >= target) { stopRamp(); return }
-    const remain = target - cur
-    const step = remain > 45 ? 2 : remain > 25 ? 1.2 : remain > 12 ? 0.7 : 0.35
-    progress.value = Math.min(target, Math.round((cur + step) * 10) / 10)
-  }, interval)
+// 进度：固定每秒 +1%，到上限自动停（选型阶段上限 10%，生成阶段上限 99%）
+function startTicker(cap: number) {
+  stopTicker()
+  ticker = setInterval(() => {
+    if (progress.value >= cap) { stopTicker(); return }
+    progress.value = Math.min(cap, progress.value + 1)
+  }, 1000)
+}
+
+// 选型结束：不足 10% 直接补到 10%，再按 1%/秒 走
+function startGeneratingTicker() {
+  if (progress.value < 10) progress.value = 10
+  startTicker(99)
+}
+
+// 流式文本：逐段拼接，节流滚动，避免每个 chunk 都触发渲染
+const streamText = ref('')
+const streamScrollTop = ref(0)
+let streamTimer: ReturnType<typeof setTimeout> | null = null
+
+function resetStream() {
+  streamText.value = ''
+  if (streamTimer) { clearTimeout(streamTimer); streamTimer = null }
+}
+
+function pushDelta(text: string) {
+  if (!text) return
+  streamText.value += text
+  if (streamTimer) return
+  streamTimer = setTimeout(() => {
+    streamTimer = null
+    streamScrollTop.value = streamScrollTop.value === 999999 ? 999998 : 999999
+  }, 260)
+}
+
+// 按钮宽度：用于把“已覆盖”的白色文字与底色文字精确对齐
+const btnWidth = ref(0)
+const btnLabel = computed(() => (loading.value ? 'AI 分析中…' : 'AI 辅助分析'))
+
+function measureBtn() {
+  nextTick(() => {
+    setTimeout(() => {
+      uni.createSelectorQuery()
+        .select('.submit-btn')
+        .boundingClientRect((rect: any) => {
+          if (rect && rect.width) btnWidth.value = Math.round(rect.width)
+        })
+        .exec()
+    }, 80)
+  })
 }
 
 // 模型生成偏慢时的安抚文案
@@ -765,9 +827,10 @@ async function analyzeSymptoms() {
   const snapshot = question
   symptoms.value = ''
   loading.value = true
-  progress.value = 5
-  aiStatus.value = '正在连接 AI…'
-  startRamp(10, 400)
+  progress.value = 0
+  resetStream()
+  aiStatus.value = '正在选择响应最快的模型…'
+  startTicker(10)
   startSlowHint()
   scrollToBottom()
 
@@ -778,29 +841,29 @@ async function analyzeSymptoms() {
     }
 
     const res = await api.streamRequest('ai', 'consult', params, (evt) => {
-      if (evt.type === 'start') {
-        // AI 已受理：从 10% 缓慢推进到 80%，期间保持循环动画
-        aiStatus.value = 'AI 已受理，正在辨证…'
-        startRamp(80, 900)
+      if (evt.type === 'selected') {
+        // 选型完成：进度补到 10%，之后按 1%/秒 走
+        aiStatus.value = '模型已选定，正在生成分析…'
+        startGeneratingTicker()
+      } else if (evt.type === 'start') {
+        aiStatus.value = 'AI 正在生成分析…'
+        startGeneratingTicker()
       } else if (evt.type === 'progress') {
         if (evt.status === 'switching') {
           aiStatus.value = '当前模型响应受限，正在切换备用模型…'
-        } else {
-          aiStatus.value = 'AI 正在生成分析…'
-          if (typeof evt.percent === 'number') {
-            progress.value = Math.max(progress.value, Math.min(92, evt.percent))
-          }
         }
+      } else if (evt.type === 'delta') {
+        pushDelta(evt.text)
       } else if (evt.type === 'done') {
-        stopRamp()
+        stopTicker()
         stopSlowHint()
         aiStatus.value = ''
         progress.value = 100
       }
-    }, 'POST')
+    }, 'POST', 300000)
 
     if (res && res.code === 1 && res.data) {
-      stopRamp()
+      stopTicker()
       stopSlowHint()
       progress.value = 100
       aiStatus.value = ''
@@ -826,23 +889,25 @@ async function analyzeSymptoms() {
 
       scrollToBottom()
     } else {
-      stopRamp()
+      stopTicker()
       stopSlowHint()
       progress.value = 0
       aiStatus.value = ''
+      resetStream()
       symptoms.value = snapshot
       uni.showToast({ title: (res && res.msg) || '分析失败，请重试', icon: 'none' })
     }
   } catch (e) {
-    stopRamp()
+    stopTicker()
     stopSlowHint()
     progress.value = 0
     aiStatus.value = ''
+    resetStream()
     symptoms.value = snapshot
     console.error('AI 分析失败', e)
     uni.showToast({ title: '网络错误，请重试', icon: 'none' })
   } finally {
-    stopRamp()
+    stopTicker()
     stopSlowHint()
     loading.value = false
   }
@@ -1716,6 +1781,27 @@ function goToRecharge() {
   transition: width 0.4s ease;
 }
 
+.think-pct {
+  font-size: 24rpx;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 流式输出：模型边生成边往下滚 */
+.stream-box {
+  margin-top: 20rpx;
+  max-height: 560rpx;
+}
+
+.stream-text {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.85;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .thinking-dots {
   display: flex;
   justify-content: center;
@@ -1855,64 +1941,71 @@ function goToRecharge() {
   height: 92rpx;
   margin-top: 12rpx;
   border-radius: 16rpx;
-  background: linear-gradient(135deg, var(--brand), var(--brand-light));
-  box-shadow: 0 10rpx 24rpx rgba(139, 37, 0, 0.2);
+  background: var(--brand-soft);
+  border: 1rpx solid rgba(139, 37, 0, 0.16);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.submit-btn:active:not(.disabled) { opacity: 0.92; }
+.submit-btn:active:not(.disabled) { opacity: 0.94; }
 
 .submit-btn.disabled {
   background: var(--border);
-  box-shadow: none;
+  border-color: transparent;
 }
 
-.submit-progress {
+/* 渐变进度条：从左向右铺开，覆盖到哪，哪里的文字转白 */
+.submit-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, var(--brand), var(--brand-light));
+  transition: width 0.9s linear;
+}
+
+/* 覆盖层：只显示进度宽度内的白色文字，边界正好落在字符间 */
+.submit-clip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+.submit-clip-inner {
   position: absolute;
   left: 0;
   top: 0;
   height: 100%;
-  background: linear-gradient(90deg, var(--brand-light), var(--brand));
-  transition: width 0.4s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* 进度条上的流光，提示"仍在推进" */
-.submit-flow {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 25%, rgba(255, 255, 255, 0.3) 50%, rgba(255, 255, 255, 0) 75%);
-  background-size: 200% 100%;
-  animation: submit-flow 1.6s linear infinite;
+.submit-text {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--brand-ink);
+  letter-spacing: 1rpx;
 }
 
-@keyframes submit-flow {
-  0% { background-position: 140% 0; }
-  100% { background-position: -60% 0; }
-}
+.submit-text.on-fill { color: #FFFFFF; }
+
+.submit-btn.disabled .submit-text { color: var(--text-muted); }
 
 .submit-percent {
   position: absolute;
   right: 24rpx;
-  z-index: 1;
+  top: 50%;
+  transform: translateY(-50%);
   font-size: 23rpx;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--text-muted);
 }
 
-.submit-text {
-  position: relative;
-  z-index: 1;
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #fff;
-}
-
-.submit-btn.disabled .submit-text { color: #9A9488; }
+.submit-percent.on-fill { color: rgba(255, 255, 255, 0.92); }
 
 /* ---------- 底部追问栏 ---------- */
 .composer {

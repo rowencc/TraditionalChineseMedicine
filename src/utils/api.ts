@@ -68,7 +68,8 @@ export function streamRequest(
   action: string,
   params: Record<string, any> = {},
   onEvent: (evt: any) => void = () => {},
-  method: 'GET' | 'POST' = 'POST'
+  method: 'GET' | 'POST' = 'POST',
+  timeoutMs = 180000
 ): Promise<any> {
   return new Promise((resolve, reject) => {
     const token = getToken()
@@ -117,7 +118,7 @@ export function streamRequest(
       url,
       method,
       data: method === 'POST' ? params : {},
-      timeout: 180000,
+      timeout: timeoutMs,
       enableChunked: true,
       header: {
         'Content-Type': 'application/x-www-form-urlencoded',
