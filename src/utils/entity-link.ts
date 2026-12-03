@@ -189,6 +189,101 @@ export function buildAcupointMethods(names: string[]): string {
   return lines.join('\n')
 }
 
+export interface AcupointPlanItem {
+  name: string
+  meridian?: string
+  needle: string
+  moxa: string
+  massage: string
+}
+
+function cleanAcupointName(raw: string): string {
+  let name = String(raw || '').replace(/\*\*/g, '').replace(/[（(].*?[）)]/g, '').trim()
+  if (name.endsWith('穴') && name.length > 2) name = name.slice(0, -1)
+  return name
+}
+
+/**
+ * 解析【穴位操作】文本，兼容两种写法：
+ * 1) 大椎｜直刺0.5~1寸｜艾条灸10~15分钟｜按揉3~5分钟
+ * 2) **太冲**（足厥阴肝经）\n- 针刺：直刺0.5~1寸\n- 艾灸：…\n- 按摩：…
+ */
+export function parseAcupointMethods(text: string): AcupointPlanItem[] {
+  const src = String(text || '')
+  if (!src.trim()) return []
+  const out: AcupointPlanItem[] = []
+  let cur: AcupointPlanItem | null = null
+  const push = () => {
+    if (cur && (cur.needle || cur.moxa || cur.massage)) out.push(cur)
+    cur = null
+  }
+  for (const raw of src.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+
+    if (/[｜|]/.test(line)) {
+      push()
+      const parts = line.replace(/\*\*/g, '').split(/[｜|]/).map(v => v.trim())
+      const name = cleanAcupointName(parts[0] || '')
+      if (!name || /^(穴位|穴位名|名称)$/.test(name)) continue
+      cur = { name, needle: parts[1] || '', moxa: parts[2] || '', massage: parts[3] || '' }
+      continue
+    }
+
+    const bold = line.match(/^\*\*(.+?)\*\*/) || line.match(/^#{2,4}\s*(.+)$/)
+    if (bold) {
+      push()
+      const name = cleanAcupointName(bold[1])
+      if (name) cur = { name, needle: '', moxa: '', massage: '' }
+      continue
+    }
+
+    const tag = line.match(/^(?:[-*·]\s*)?(针刺|艾灸|艾条灸|按摩|按揉)[：:]\s*(.+)$/)
+    if (tag && cur) {
+      const kind = tag[1]
+      const val = tag[2].trim()
+      if (kind === '针刺') cur.needle = val
+      else if (kind.indexOf('灸') >= 0) cur.moxa = val
+      else cur.massage = val
+    }
+  }
+  push()
+  return out
+}
+
+/** 合并「推荐穴位」与「穴位操作」：按推荐顺序输出，缺操作的用本地穴位库兜底 */
+export function buildAcupointPlan(acupoints: string[], methodsText: string): AcupointPlanItem[] {
+  const names = (acupoints || []).filter(Boolean).map(n => cleanAcupointName(n)).filter(Boolean)
+  const parsed = parseAcupointMethods(methodsText)
+  const map = new Map<string, AcupointPlanItem>()
+  for (const item of parsed) {
+    if (!map.has(item.name)) map.set(item.name, item)
+  }
+  const out: AcupointPlanItem[] = []
+  for (const name of names) {
+    const hit = map.get(name)
+    if (hit) {
+      if (!hit.meridian) {
+        const own = getAcupoint(name)
+        if (own && own.meridian) hit.meridian = String(own.meridian)
+      }
+      out.push(hit)
+      map.delete(name)
+      continue
+    }
+    const p = getAcupoint(name)
+    out.push({
+      name,
+      meridian: p && p.meridian ? String(p.meridian) : '',
+      needle: p ? extractNeedle(p.contraindications) : '',
+      moxa: p ? extractMoxa(p.contraindications) : '',
+      massage: '拇指指腹按揉 1~2 分钟，以局部酸胀为度'
+    })
+  }
+  for (const item of map.values()) out.push(item)
+  return out
+}
+
 export interface RelatedCase {
   id: number | string
   disease: string

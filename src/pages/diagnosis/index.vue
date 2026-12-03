@@ -15,7 +15,7 @@ export default {
 <template>
   <view class="container" :class="[themeClass, hasChat ? 'has-chat' : '']">
     <!-- 品牌头图：空闲态为完整头图，会话态收成细条 -->
-    <view class="hero" :class="{ compact: hasChat }">
+    <view class="hero" :class="{ compact: hasChat }" v-if="!loading">
       <view class="hero-deco deco-a"></view>
       <view class="hero-deco deco-b"></view>
       <text class="hero-watermark">問</text>
@@ -42,7 +42,7 @@ export default {
     </view>
 
     <!-- 未登录 / 登录已过期：不强制跳转，仍可浏览 -->
-    <view class="login-banner" v-if="!isLoggedIn" @tap="promptLogin()">
+    <view class="login-banner" v-if="!isLoggedIn && !loading" @tap="promptLogin()">
       <view class="login-banner-main">
         <text class="login-banner-title">{{ sessionExpired ? '登录状态已过期' : '未登录' }}</text>
         <text class="login-banner-desc">登录后可提问：每日 1 次免费，分析记录自动保存</text>
@@ -52,7 +52,7 @@ export default {
 
     <!-- 未打卡：签到领奖励（会话态收为紧凑样式） -->
     <view
-      v-if="isLoggedIn && signStatus && !signStatus.is_signed"
+      v-if="isLoggedIn && signStatus && !signStatus.is_signed && !loading"
       class="checkin-card"
       :class="{ compact: hasChat }"
       @tap="handleSignIn"
@@ -80,14 +80,14 @@ export default {
     </view>
 
     <!-- 已打卡：仅空闲态保留一条细条，强化"明天再来" -->
-    <view v-if="isLoggedIn && signStatus && signStatus.is_signed && !hasChat" class="signed-strip">
+    <view v-if="isLoggedIn && signStatus && signStatus.is_signed && !hasChat && !loading" class="signed-strip">
       <view class="signed-icon">✓</view>
       <text class="signed-text">今日已签到 · 连续 {{ signStatus.streak }} 天</text>
       <text class="signed-next">明日 +{{ signStatus.coins_per_day }}</text>
     </view>
 
     <!-- 对话与结果 -->
-    <view class="chat" v-if="hasChat">
+    <view class="chat" v-if="hasChat && !loading">
       <view v-for="(msg, idx) in conversation" :key="idx" class="msg" :class="msg.role">
         <view v-if="msg.role === 'user'" class="bubble-user">
           <text>{{ msg.content }}</text>
@@ -136,37 +136,36 @@ export default {
             </view>
           </view>
 
-          <!-- 推荐穴位 -->
-          <view class="section-block" v-if="msg.result.acupoints.length">
+          <!-- 调理方案：穴位 + 针刺 / 艾灸 / 按摩，穴名点进详情 -->
+          <view class="section-block" v-if="msg.result.plan.length">
             <view class="sec-head">
-              <view class="sec-mark green">穴</view>
-              <text class="sec-title">推荐穴位</text>
+              <view class="sec-mark green">调</view>
+              <text class="sec-title">调理方案</text>
               <view class="sec-rule"></view>
-              <text class="sec-count">{{ msg.result.acupoints.length }}</text>
+              <text class="sec-count">{{ msg.result.plan.length }} 穴</text>
             </view>
-            <view class="chip-list">
-              <view
-                v-for="point in msg.result.acupoints"
-                :key="point"
-                class="chip chip-acupoint"
-                @tap="goToAcupoint(point)"
-              >
-                <text class="chip-text">{{ point }}</text>
-                <text class="chip-arrow">›</text>
+            <view class="plan-list">
+              <view v-for="item in msg.result.plan" :key="item.name" class="plan-item">
+                <view class="plan-head" @tap="goToAcupoint(item.name)">
+                  <text class="plan-name">{{ item.name }}</text>
+                  <text class="plan-meridian" v-if="item.meridian">{{ item.meridian }}</text>
+                  <text class="plan-arrow">›</text>
+                </view>
+                <view class="plan-rows">
+                  <view v-if="item.needle" class="plan-row">
+                    <text class="plan-tag">针</text>
+                    <text class="plan-text">{{ item.needle }}</text>
+                  </view>
+                  <view v-if="item.moxa" class="plan-row">
+                    <text class="plan-tag moxa">灸</text>
+                    <text class="plan-text">{{ item.moxa }}</text>
+                  </view>
+                  <view v-if="item.massage" class="plan-row">
+                    <text class="plan-tag press">按</text>
+                    <text class="plan-text">{{ item.massage }}</text>
+                  </view>
+                </view>
               </view>
-            </view>
-          </view>
-
-          <!-- 穴位操作（按摩 / 针灸） -->
-          <view class="section-block" v-if="msg.result.methods">
-            <view class="sec-head">
-              <view class="sec-mark green">法</view>
-              <text class="sec-title">穴位操作</text>
-              <view class="sec-rule"></view>
-              <text class="sec-count">按 · 针 · 灸</text>
-            </view>
-            <view class="prose methods">
-              <markdown-view :content="msg.result.methods" :size="27" />
             </view>
           </view>
 
@@ -240,7 +239,7 @@ export default {
     </view>
 
     <!-- 空闲态：完整的症状录入卡 -->
-    <view class="compose-card" v-if="!hasChat">
+    <view class="compose-card" v-if="!hasChat && !loading">
       <view class="compose-head">
         <text class="compose-title">输入学习案例</text>
         <text class="compose-count">{{ symptoms.length }}/500</text>
@@ -277,40 +276,47 @@ export default {
       </view>
     </view>
 
-    <!-- 分析进行中：进度 + 流式文本，首问与追问都固定在最下方 -->
-    <view class="answer-card thinking" v-if="loading">
-      <view class="answer-head">
-        <view class="answer-avatar pulse">岐</view>
-        <view class="answer-head-main">
-          <text class="answer-title">正在分析</text>
-          <text class="answer-meta">{{ aiStatus || 'AI 正在结合案例内容分析…' }}</text>
+    <!-- 分析中：上半部全部收起，只留本次案例 + 进度 + 流式输出 -->
+    <view class="analyzing" v-if="loading">
+      <view class="ask-card">
+        <text class="ask-label">待分析案例</text>
+        <text class="ask-text" user-select>{{ pendingQuestion }}</text>
+      </view>
+
+      <view class="answer-card thinking">
+        <view class="answer-head">
+          <view class="answer-avatar pulse">岐</view>
+          <view class="answer-head-main">
+            <text class="answer-title">正在分析</text>
+            <text class="answer-meta">{{ aiStatus || 'AI 正在结合案例内容分析…' }}</text>
+          </view>
+          <text class="think-pct">{{ Math.round(progress) }}%</text>
         </view>
-        <text class="think-pct">{{ Math.round(progress) }}%</text>
-      </view>
-      <view class="thinking-bar">
-        <view class="thinking-fill" :style="{ width: progress + '%' }"></view>
-      </view>
-      <scroll-view
-        v-if="streamText"
-        scroll-y
-        scroll-with-animation
-        class="stream-box"
-        :scroll-top="streamScrollTop"
-      >
-        <text class="stream-text" user-select>{{ streamText }}</text>
-      </scroll-view>
-      <view v-else class="thinking-dots">
-        <text></text><text></text><text></text>
+        <view class="thinking-bar">
+          <view class="thinking-fill" :style="{ width: progress + '%' }"></view>
+        </view>
+        <scroll-view
+          v-if="streamText"
+          scroll-y
+          scroll-with-animation
+          class="stream-box"
+          :scroll-top="streamScrollTop"
+        >
+          <text class="stream-text" user-select>{{ streamText }}</text>
+        </scroll-view>
+        <view v-else class="thinking-dots">
+          <text></text><text></text><text></text>
+        </view>
       </view>
     </view>
 
     <!-- 免责声明 -->
-    <view class="disclaimer" v-if="!hasChat">
+    <view class="disclaimer" v-if="!hasChat && !loading">
       <text class="disclaimer-text">温馨提示：本工具用于中医学习，AI 输出为学习示例，不构成诊断或用药建议。请勿据此自行用药、施针；身体不适请及时就医。</text>
     </view>
 
     <!-- 会话态：底部单行追问栏 -->
-    <view class="composer" v-if="hasChat">
+    <view class="composer" v-if="hasChat && !loading">
       <view class="composer-inner">
         <input
           class="composer-input"
@@ -364,11 +370,12 @@ import { useTheme } from "@/utils/theme"
 import { getBalance, useFree, consumeCoins, getSignInStatus, signIn } from '@/utils/pay'
 import type { CoinBalance, SignInStatus } from '@/utils/pay'
 import MarkdownView from '@/components/MarkdownView.vue'
-import { buildAcupointMethods, findRelatedCases, findMentions } from '@/utils/entity-link'
-import type { RelatedCase } from '@/utils/entity-link'
+import { buildAcupointMethods, buildAcupointPlan, findRelatedCases, findMentions } from '@/utils/entity-link'
+import type { RelatedCase, AcupointPlanItem } from '@/utils/entity-link'
 
 const { themeClass } = useTheme()
 const symptoms = ref('')
+const pendingQuestion = ref('')
 const loading = ref(false)
 const progress = ref(0)
 const aiStatus = ref('')
@@ -406,6 +413,7 @@ interface NormalizedResult {
   advice: string
   /** 穴位操作（针刺 / 艾灸 / 按摩），AI 未返回时用本地穴位数据兜底 */
   methods: string
+  plan: AcupointPlanItem[]
   /** 与结果方剂 / 穴位相关的本地医案 */
   cases: RelatedCase[]
   mentions: Array<{ kind: 'formula' | 'acupoint'; name: string }>
@@ -488,6 +496,8 @@ function normalizeResult(data: any): NormalizedResult {
     advice: toText(data && data.advice),
     // 优先用 AI 给出的操作（含按摩），没有则按本地穴位库补齐针刺 / 艾灸
     methods: aiMethods || buildAcupointMethods(acupoints),
+    // 推荐穴位与穴位操作合并为「调理方案」
+    plan: buildAcupointPlan(acupoints, aiMethods || buildAcupointMethods(acupoints)),
     cases: findRelatedCases(formulas, acupoints),
     // 正文里点到的方剂 / 穴位：正文保持纯文本，跳转交给下方标签行
     mentions: findMentions([raw, aiMethods, toText(data && data.advice)].filter(Boolean).join('\n')),
@@ -825,6 +835,7 @@ async function analyzeSymptoms() {
   }
 
   const snapshot = question
+  pendingQuestion.value = snapshot
   symptoms.value = ''
   loading.value = true
   progress.value = 0
@@ -1378,6 +1389,7 @@ function goToRecharge() {
 
 .answer-card {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   padding: 30rpx 28rpx 22rpx;
   background: var(--card);
@@ -2069,6 +2081,117 @@ function goToRecharge() {
   background: var(--border);
   color: var(--text-muted);
   box-shadow: none;
+}
+
+/* ---------- 分析中：案例 + 进度 + 流式 ---------- */
+.analyzing {
+  margin-top: 20rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.ask-card {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 22rpx 26rpx;
+  background: rgba(139, 37, 0, 0.06);
+  border: 1rpx solid rgba(139, 37, 0, 0.12);
+  border-radius: 18rpx 18rpx 6rpx 18rpx;
+}
+
+.ask-label {
+  display: block;
+  font-size: 21rpx;
+  letter-spacing: 2rpx;
+  color: var(--muted);
+}
+
+.ask-text {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 28rpx;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+/* ---------- 调理方案 ---------- */
+.plan-list {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.plan-item {
+  box-sizing: border-box;
+  padding: 18rpx 20rpx 16rpx;
+  background: var(--soft);
+  border: 1rpx solid var(--line);
+  border-radius: 14rpx;
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+}
+
+.plan-name {
+  font-size: 29rpx;
+  font-weight: 600;
+  color: var(--green);
+}
+
+.plan-meridian {
+  margin-left: 12rpx;
+  font-size: 21rpx;
+  color: var(--muted);
+}
+
+.plan-arrow {
+  margin-left: auto;
+  font-size: 28rpx;
+  color: var(--muted);
+}
+
+.plan-rows {
+  margin-top: 10rpx;
+}
+
+.plan-row {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 8rpx;
+}
+
+.plan-tag {
+  flex: none;
+  width: 34rpx;
+  height: 34rpx;
+  margin-right: 12rpx;
+  border-radius: 8rpx;
+  background: rgba(45, 95, 74, 0.1);
+  color: var(--green);
+  font-size: 20rpx;
+  line-height: 34rpx;
+  text-align: center;
+}
+
+.plan-tag.moxa {
+  background: rgba(184, 134, 11, 0.12);
+  color: var(--gold);
+}
+
+.plan-tag.press {
+  background: rgba(139, 37, 0, 0.08);
+  color: var(--primary);
+}
+
+.plan-text {
+  flex: 1;
+  font-size: 25rpx;
+  line-height: 1.65;
+  color: var(--text-2);
 }
 
 /* ---------- 免责声明 ---------- */
