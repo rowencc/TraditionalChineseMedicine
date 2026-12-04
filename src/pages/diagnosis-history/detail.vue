@@ -111,7 +111,7 @@
 
     <!-- 元信息 -->
     <view class="meta">
-      <text v-if="record.source">AI模型：{{ record.source }}</text>
+      <text>知识库辅助整理</text>
       <text v-if="record.create_time">{{ record.create_time }}</text>
     </view>
   </view>

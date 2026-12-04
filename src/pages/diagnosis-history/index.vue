@@ -24,7 +24,7 @@
             </view>
           </view>
           <view class="record-footer">
-            <text class="record-source" v-if="item.source">AI: {{ item.source }}</text>
+            <text class="record-source" v-if="item.source">知识库辅助整理</text>
           </view>
         </view>
 

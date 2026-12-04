@@ -3,11 +3,11 @@ import { getTabName } from '@/utils/platform'
 export default {
   onShareAppMessage() {
     const name = getTabName('diagnosis')
-    return { title: `${name} · 六经学习与 AI 辅助分析`, path: '/pages/diagnosis/index' }
+    return { title: `${name} · 六经学习与辅助分析`, path: '/pages/diagnosis/index' }
   },
   onShareTimeline() {
     const name = getTabName('diagnosis')
-    return { title: `${name} · 六经学习与 AI 辅助分析` }
+    return { title: `${name} · 六经学习与辅助分析` }
   }
 }
 </script>
@@ -23,7 +23,7 @@ export default {
       <view class="hero-top">
         <view class="hero-title-wrap">
           <text class="hero-title">{{ diagnosisName }}</text>
-          <text class="hero-sub">{{ hasChat ? '继续提问，AI 会结合上文' : '六经学习 · AI 辅助分析' }}</text>
+          <text class="hero-sub">{{ hasChat ? '继续提问，会结合上文' : '六经学习 · 辅助分析' }}</text>
         </view>
         <view class="coin-badge" v-if="isLoggedIn" @tap="goToRecharge">
           <text class="coin-icon">币</text>
@@ -37,7 +37,7 @@ export default {
           <text>{{ quotaText }}</text>
         </view>
         <view v-if="hasChat" class="new-chat" @tap="clearConversation">新对话</view>
-        <text v-else class="hero-note">AI 输出仅供学习参考</text>
+        <text v-else class="hero-note">分析结果仅供学习参考</text>
       </view>
     </view>
 
@@ -99,7 +99,7 @@ export default {
             <view class="answer-head-main">
               <text class="answer-title">{{ idx === 1 ? '分析结论' : '追问解答' }}</text>
               <text class="answer-meta">
-                {{ idx === 1 ? ('基于六经条文 · ' + msg.result.source) : '结合上文与本次追问继续分析' }}
+                {{ idx === 1 ? '基于六经条文与知识库' : '结合上文与本次追问继续分析' }}
               </text>
             </view>
           </view>
@@ -232,7 +232,7 @@ export default {
           </view>
 
           <view class="answer-foot">
-            <text class="foot-text">AI 生成内容，仅用于中医学习，不构成医疗建议</text>
+            <text class="foot-text">内容由知识库辅助整理，仅用于中医学习，不构成医疗建议</text>
           </view>
         </view>
       </view>
@@ -288,7 +288,7 @@ export default {
           <view class="answer-avatar pulse">岐</view>
           <view class="answer-head-main">
             <text class="answer-title">正在分析</text>
-            <text class="answer-meta">{{ aiStatus || 'AI 正在结合案例内容分析…' }}</text>
+            <text class="answer-meta">{{ aiStatus || '正在结合案例内容分析…' }}</text>
           </view>
           <text class="think-pct">{{ Math.round(progress) }}%</text>
         </view>
@@ -312,7 +312,7 @@ export default {
 
     <!-- 免责声明 -->
     <view class="disclaimer" v-if="!hasChat && !loading">
-      <text class="disclaimer-text">温馨提示：本工具用于中医学习，AI 输出为学习示例，不构成诊断或用药建议。请勿据此自行用药、施针；身体不适请及时就医。</text>
+      <text class="disclaimer-text">温馨提示：本工具用于中医学习，分析结果为学习示例，不构成诊断或用药建议。请勿据此自行用药、施针；身体不适请及时就医。</text>
     </view>
 
     <!-- 会话态：底部单行追问栏 -->
@@ -321,7 +321,7 @@ export default {
         <input
           class="composer-input"
           v-model="symptoms"
-          :placeholder="loading ? 'AI 分析中，请稍候…' : '继续追问，例如：服药后症状有变化…'"
+          :placeholder="loading ? '分析中，请稍候…' : '继续追问，例如：服药后症状有变化…'"
           placeholder-class="compose-placeholder"
           confirm-type="send"
           :disabled="loading"
@@ -342,13 +342,13 @@ export default {
           <view class="notice-seal">学</view>
           <view class="notice-head-text">
             <text class="notice-title">学习工具声明</text>
-            <text class="notice-sub">使用「AI 辅助分析」前请先阅读</text>
+            <text class="notice-sub">使用「辅助分析」前请先阅读</text>
           </view>
         </view>
         <scroll-view scroll-y class="notice-body">
           <text class="notice-item">一、本小程序是中医知识学习工具，收录古籍条文、方剂、中药、穴位与医案，供学习、检索与查阅。</text>
-          <text class="notice-item">二、「AI 辅助分析」由语言模型根据你输入的案例描述，结合本应用收录的古籍条文与知识库生成，仅用于帮助理解六经辨证思路，属于学习示例，不是诊断结论，也不是处方或治疗方案。</text>
-          <text class="notice-item">三、AI 输出可能不准确、不完整或有偏差，请以《伤寒论》《金匮要略》等原著、教材与专业文献为准，并自行核对。</text>
+          <text class="notice-item">二、「辅助分析」会结合你输入的案例描述，与本应用收录的古籍条文、知识库相互参照，整理出六经辨证思路，仅用于帮助理解条文与辨证方法，属于学习示例，不是诊断结论，也不是处方或治疗方案。</text>
+          <text class="notice-item">三、分析结果可能存在疏漏、不完整或偏差，请以《伤寒论》《金匮要略》等原著、教材与专业文献为准，并自行核对。</text>
           <text class="notice-item">四、请勿依据本工具的任何输出自行用药、针灸或放弃正规诊疗；身体不适请及时前往正规医疗机构就诊。</text>
           <text class="notice-item">五、继续使用即表示你已阅读、理解并同意以上说明。</text>
         </scroll-view>
@@ -754,7 +754,7 @@ function pushDelta(text: string) {
 
 // 按钮宽度：用于把“已覆盖”的白色文字与底色文字精确对齐
 const btnWidth = ref(0)
-const btnLabel = computed(() => (loading.value ? 'AI 分析中…' : 'AI 辅助分析'))
+const btnLabel = computed(() => (loading.value ? '分析中…' : '辅助分析'))
 
 function measureBtn() {
   nextTick(() => {
@@ -773,7 +773,7 @@ function measureBtn() {
 function startSlowHint() {
   stopSlowHint()
   slowTimer = setTimeout(() => {
-    if (loading.value) aiStatus.value = '模型生成较慢，仍在处理，请稍候…'
+    if (loading.value) aiStatus.value = '分析耗时较长，仍在处理，请稍候…'
   }, 15000)
 }
 
@@ -840,7 +840,7 @@ async function analyzeSymptoms() {
   loading.value = true
   progress.value = 0
   resetStream()
-  aiStatus.value = '正在选择响应最快的模型…'
+  aiStatus.value = '正在准备分析…'
   startTicker(10)
   startSlowHint()
   scrollToBottom()
@@ -854,14 +854,14 @@ async function analyzeSymptoms() {
     const res = await api.streamRequest('ai', 'consult', params, (evt) => {
       if (evt.type === 'selected') {
         // 选型完成：进度补到 10%，之后按 1%/秒 走
-        aiStatus.value = '模型已选定，正在生成分析…'
+        aiStatus.value = '正在整理分析…'
         startGeneratingTicker()
       } else if (evt.type === 'start') {
-        aiStatus.value = 'AI 正在生成分析…'
+        aiStatus.value = '正在生成分析…'
         startGeneratingTicker()
       } else if (evt.type === 'progress') {
         if (evt.status === 'switching') {
-          aiStatus.value = '当前模型响应受限，正在切换备用模型…'
+          aiStatus.value = '当前分析通道繁忙，正在重试…'
         }
       } else if (evt.type === 'delta') {
         pushDelta(evt.text)
@@ -888,7 +888,7 @@ async function analyzeSymptoms() {
         if (isFreeUse) {
           await useFree()
         } else {
-          await consumeCoins(1, 'AI辅助分析')
+          await consumeCoins(1, '辅助分析')
         }
         await loadCoinBalance()
       }
@@ -915,7 +915,7 @@ async function analyzeSymptoms() {
     aiStatus.value = ''
     resetStream()
     symptoms.value = snapshot
-    console.error('AI 分析失败', e)
+    console.error('分析失败', e)
     uni.showToast({ title: '网络错误，请重试', icon: 'none' })
   } finally {
     stopTicker()

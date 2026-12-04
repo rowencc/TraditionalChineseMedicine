@@ -59,7 +59,7 @@
     <view class="section">
       <text class="section-title">代币说明</text>
       <view class="info-list">
-        <text class="info-item">每天可免费使用1次「问一问」AI辨证服务</text>
+        <text class="info-item">每天可免费使用1次「问一问」辨证参考服务</text>
         <text class="info-item">第2次起每次消耗1古币</text>
         <text class="info-item">充值后古币永久有效，不会过期</text>
       </view>
