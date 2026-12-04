@@ -45,7 +45,7 @@ export default {
     <view class="login-banner" v-if="!isLoggedIn && !loading" @tap="promptLogin()">
       <view class="login-banner-main">
         <text class="login-banner-title">{{ sessionExpired ? '登录状态已过期' : '未登录' }}</text>
-        <text class="login-banner-desc">登录后可提问：每日 1 次免费，分析记录自动保存</text>
+        <text class="login-banner-desc">可先填写症状，登录后继续分析；已填内容自动保留，每日 1 次免费</text>
       </view>
       <view class="login-banner-btn">去登录</view>
     </view>
@@ -363,7 +363,7 @@ export default {
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
+import { onShow, onUnload } from '@dcloudio/uni-app'
 import api from '@/utils/api'
 import { authState, goToLogin as navigateToLogin } from '@/utils/auth'
 import { useTheme } from "@/utils/theme"
@@ -508,11 +508,8 @@ function normalizeResult(data: any): NormalizedResult {
 // 是否已进入会话（首次提问后），决定整页布局形态
 const hasChat = computed(() => conversation.value.length > 0)
 
-const pageVisible = ref(false)
+const DRAFT_KEY = 'diagnosis_draft'
 let loginPrompting = false
-let skipNextAutoPrompt = false
-let lastAutoPromptAt = 0
-const AUTO_PROMPT_INTERVAL = 30 * 1000
 
 const coinBalance = ref<CoinBalance>({
   balance: 0, total_recharged: 0, total_consumed: 0, free_remaining: 1, free_used: 0
@@ -529,7 +526,6 @@ const weekDays = computed(() => {
 })
 
 onShow(() => {
-  pageVisible.value = true
   measureBtn()
   const meridian = uni.getStorageSync('diagnosis_meridian')
   if (meridian) {
@@ -537,21 +533,17 @@ onShow(() => {
     symptoms.value = meridian + '证'
   }
 
+  // 从登录页返回或离开页面后，恢复上次未提交的内容
+  if (!symptoms.value) {
+    const draft = uni.getStorageSync(DRAFT_KEY)
+    if (draft && typeof draft === 'string') symptoms.value = draft
+  }
+
   if (isLoggedIn.value) {
-    skipNextAutoPrompt = false
     loadCoinBalance()
     loadSignStatus()
-    return
-  }
-
-  if (skipNextAutoPrompt) {
-    skipNextAutoPrompt = false
-  } else {
-    promptLogin(true)
   }
 })
-
-onHide(() => { pageVisible.value = false })
 
 onUnload(() => {
   stopTicker()
@@ -563,31 +555,34 @@ watch(loading, (v) => {
   if (!v) measureBtn()
 })
 
+// 输入内容实时落盘：离开页面或跳转登录都不会丢
+watch(symptoms, (v) => {
+  const text = String(v || '').trim()
+  if (text) uni.setStorageSync(DRAFT_KEY, v)
+  else uni.removeStorageSync(DRAFT_KEY)
+})
+
 watch(() => authState.loggedIn, (logged) => {
   if (logged) {
-    skipNextAutoPrompt = false
     loadCoinBalance()
     loadSignStatus()
     return
   }
   coinBalance.value = { balance: 0, total_recharged: 0, total_consumed: 0, free_remaining: 1, free_used: 0 }
   signStatus.value = null
-  if (pageVisible.value) promptLogin()
 })
 
-function promptLogin(auto = false) {
+function promptLogin() {
   if (isLoggedIn.value || loginPrompting) return
-  if (auto) {
-    const now = Date.now()
-    if (now - lastAutoPromptAt < AUTO_PROMPT_INTERVAL) return
-    lastAutoPromptAt = now
-  }
+  const hasDraft = symptoms.value.trim().length > 0
   loginPrompting = true
   uni.showModal({
     title: authState.expired ? '登录已过期' : '需要登录',
     content: authState.expired
-      ? `登录状态已过期，重新登录后即可继续使用${diagnosisName.value}，分析记录会自动保存。`
-      : `${diagnosisName.value}需要记录本次分析并扣减古币，请先登录后使用。每日 1 次免费，签到可再领古币。`,
+      ? '登录状态已过期，重新登录后会回到本页，已填写的内容会自动保留。'
+      : hasDraft
+        ? '登录后会回到本页，已填写的内容会自动保留，登录成功后可直接点击「辅助分析」。每日 1 次免费，签到可再领古币。'
+        : `${diagnosisName.value}需要记录本次分析并扣减古币，请先登录后使用。每日 1 次免费，签到可再领古币。`,
     confirmText: '去登录',
     cancelText: '先浏览',
     success: (res: any) => {
@@ -599,7 +594,6 @@ function promptLogin(auto = false) {
 }
 
 function goToLogin() {
-  skipNextAutoPrompt = true
   navigateToLogin('back')
 }
 
@@ -793,13 +787,19 @@ function scrollToBottom() {
 }
 
 async function analyzeSymptoms() {
-  if (!isLoggedIn.value) { promptLogin(); return }
   const question = symptoms.value.trim()
   if (!question) {
     uni.showToast({ title: '请先描述症状', icon: 'none' })
     return
   }
   if (loading.value) return
+
+  // 未登录：先保存草稿，登录回跳后内容仍在，可直接继续分析
+  if (!isLoggedIn.value) {
+    uni.setStorageSync(DRAFT_KEY, question)
+    promptLogin()
+    return
+  }
 
   // 首次提问扣费；继续追问不扣费
   let isFreeUse = false
